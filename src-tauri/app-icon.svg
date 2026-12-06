@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Master app icon. Regenerate every platform size with:
+       rsvg-convert -w 1024 -h 1024 app-icon.svg -o /tmp/app-icon.png
+       cargo tauri icon /tmp/app-icon.png -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a1d6e"/>
+      <stop offset="1" stop-color="#140b29"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="512" cy="420" r="430" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffd27a" stop-opacity="0.8"/>
+      <stop offset="0.4" stop-color="#ff9f43" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#c084fc" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glass" cx="0.42" cy="0.34" r="0.7" fx="0.4" fy="0.3">
+      <stop offset="0" stop-color="#fffdf2"/>
+      <stop offset="0.35" stop-color="#ffe29a"/>
+      <stop offset="0.8" stop-color="#ffb24d"/>
+      <stop offset="1" stop-color="#f58a2c"/>
+    </radialGradient>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ece2ff"/>
+      <stop offset="1" stop-color="#b79cf0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="1024" rx="228" fill="url(#bg)"/>
+  <circle cx="512" cy="420" r="430" fill="url(#halo)"/>
+
+  <!-- Glass: the card's bulb outline, scaled from its 24-unit grid. -->
+  <path transform="translate(128 110) scale(32)" fill="url(#glass)"
+        d="M12 2.5a6.5 6.5 0 0 0-3.9 11.7c.6.5.9 1.1.9 1.8v.5h6v-.5c0-.7.3-1.3.9-1.8A6.5 6.5 0 0 0 12 2.5z"/>
+
+  <!-- Filament: two posts and a coil -->
+  <g fill="none" stroke="#e8781f" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity="0.85">
+    <path d="M464 600 V480"/>
+    <path d="M560 600 V480"/>
+    <path d="M464 480 c8 -34 24 -34 32 0 c8 -34 24 -34 32 0 c8 -34 24 -34 32 0"/>
+  </g>
+
+  <!-- Base -->
+  <rect x="412" y="656" width="200" height="44" rx="22" fill="url(#base)"/>
+  <rect x="428" y="716" width="168" height="44" rx="22" fill="url(#base)"/>
+  <rect x="472" y="776" width="80" height="36" rx="18" fill="#b79cf0"/>
+</svg>

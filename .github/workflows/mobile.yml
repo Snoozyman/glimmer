@@ -1,0 +1,197 @@
+name: Mobile
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  unsigned-ipa:
+    name: Build unsigned IPA
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          targets: aarch64-apple-ios
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: ". -> target"
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+
+      - name: Install frontend dependencies
+        working-directory: ui
+        run: bun install --frozen-lockfile
+
+      - name: Install Tauri CLI and XcodeGen
+        run: |
+          cargo install tauri-cli --version '^2' --locked
+          brew install xcodegen
+
+      - name: Generate the Xcode project
+        working-directory: src-tauri
+        run: cargo tauri ios init --ci
+
+      - name: Build unsigned IPA
+        working-directory: src-tauri
+        run: cargo tauri ios build --no-sign --ci
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: glimmer-ios-unsigned
+          path: |
+            target/aarch64-apple-ios/**/*.ipa
+            src-tauri/gen/apple/**/*.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach IPA to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The desktop jobs create the same draft release concurrently, so wait
+          # for it before creating one ourselves.
+          for attempt in $(seq 1 10); do
+            if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+              break
+            fi
+            echo "Waiting for the draft release (attempt $attempt/10)..."
+            sleep 6
+          done
+
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --draft \
+              --title "Glimmer $GITHUB_REF_NAME" \
+              --notes "See the assets below to download and install this version." ||
+            echo "Release already created by another job."
+
+          for attempt in $(seq 1 5); do
+            if gh release upload "$GITHUB_REF_NAME" \
+              src-tauri/gen/apple/build/arm64/*.ipa --clobber; then
+              exit 0
+            fi
+            echo "Retrying the IPA upload (attempt $attempt/5)..."
+            sleep 5
+          done
+
+          echo "Failed to upload the IPA after 5 attempts" >&2
+          exit 1
+
+  android-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: ". -> target"
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install frontend dependencies
+        working-directory: ui
+        run: bun install --frozen-lockfile
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version '^2' --locked
+
+      - name: Build release APK
+        working-directory: src-tauri
+        env:
+          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: cargo tauri android build --apk --target aarch64 --target armv7 --ci
+
+      - name: Sign APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keystore="$RUNNER_TEMP/release.jks"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$keystore"
+          else
+            # No signing secrets: sign with a throwaway key so the APK is still
+            # installable. Updates will need an uninstall first because the key
+            # changes on every run.
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; signing with a throwaway key"
+            ANDROID_KEYSTORE_PASSWORD=android
+            ANDROID_KEY_ALIAS=glimmer
+            ANDROID_KEY_PASSWORD=android
+            keytool -genkeypair -keystore "$keystore" -alias "$ANDROID_KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$ANDROID_KEYSTORE_PASSWORD" -keypass "$ANDROID_KEY_PASSWORD" \
+              -dname "CN=Glimmer CI"
+          fi
+
+          ANDROID_KEYSTORE="$keystore" \
+            ANDROID_KEY_ALIAS="$ANDROID_KEY_ALIAS" \
+            ANDROID_KEYSTORE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD" \
+            ANDROID_KEY_PASSWORD="$ANDROID_KEY_PASSWORD" \
+            scripts/android-release.sh --skip-build
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: glimmer-android
+          path: dist-android/Glimmer.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach APK to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 10); do
+            if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+              break
+            fi
+            echo "Waiting for the draft release (attempt $attempt/10)..."
+            sleep 6
+          done
+
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --draft \
+              --title "Glimmer $GITHUB_REF_NAME" \
+              --notes "See the assets below to download and install this version." ||
+            echo "Release already created by another job."
+
+          for attempt in $(seq 1 5); do
+            if gh release upload "$GITHUB_REF_NAME" dist-android/Glimmer.apk --clobber; then
+              exit 0
+            fi
+            echo "Retrying the APK upload (attempt $attempt/5)..."
+            sleep 5
+          done
+
+          echo "Failed to upload the APK after 5 attempts" >&2
+          exit 1
