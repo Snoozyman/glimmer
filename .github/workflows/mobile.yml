@@ -123,9 +123,22 @@ jobs:
 
       - name: Build release APK
         working-directory: src-tauri
-        env:
-          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
-        run: cargo tauri android build --apk --target aarch64 --target armv7 --ci
+        # The runner's own variables (ANDROID_HOME, ANDROID_NDK_LATEST_HOME) are
+        # not in the `env` context, so the NDK is found here in the shell. If
+        # the image ships none, install the version docs/MOBILE.md names.
+        run: |
+          set -euo pipefail
+          ndk="${ANDROID_NDK_LATEST_HOME:-}"
+          if [ -z "$ndk" ] || [ ! -d "$ndk" ]; then
+            ndk="$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -n 1 || true)"
+          fi
+          if [ -z "$ndk" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358" > /dev/null
+            ndk="$ANDROID_HOME/ndk/28.2.13676358"
+          fi
+          echo "Using the NDK at $ndk"
+          export NDK_HOME="$ndk"
+          cargo tauri android build --apk --target aarch64 --target armv7 --ci
 
       - name: Sign APK
         env:
