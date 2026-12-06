@@ -25,6 +25,8 @@ affiliated with or endorsed by WiZ or Signify.
 - **Stays in sync** with changes made from a wall switch or another app.
 - **Runs where you want:** a small web server (also as a Docker image), a
   desktop app for Linux, Windows and macOS, and an Android app.
+- **Optional update check.** Switch it on at the bottom of the page and
+  Glimmer tells you when a new release is out. It is off until you do.
 
 ## How it works
 
@@ -44,6 +46,10 @@ same Vue interface runs on top of it in every form:
 - **Everything else** is UDP straight to each bulb's address on port 38899.
 - **No cloud.** Glimmer talks only to the bulbs (and to an address you add by
   hand), has no telemetry and needs no account.
+- **The update check, if you switch it on,** asks GitHub for the latest
+  release at most once a day: one anonymous request to `api.github.com`, sent
+  from your browser or the app, without cookies and with nothing about you or
+  your lights. The setting is kept per browser or app install.
 - **The web server has no login.** It listens on `0.0.0.0:5174` by default, so
   anyone on your network who can reach that port can control your lights.
   Bind it to `127.0.0.1` with `WIZ_BIND_ADDR`, or put it behind a reverse proxy

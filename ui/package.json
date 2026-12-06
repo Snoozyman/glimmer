@@ -7,10 +7,12 @@
     "dev": "vite",
     "dev:tauri": "vite --port 1420 --strictPort",
     "build": "bunx vue-tsc -b && bunx vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "bun test tests"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.9.0",
+    "@tauri-apps/plugin-opener": "^2",
     "pinia": "^4.0.3",
     "vue": "^3.5.41"
   },

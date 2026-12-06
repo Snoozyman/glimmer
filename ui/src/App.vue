@@ -5,9 +5,13 @@ import AddLightForm from './components/AddLightForm.vue'
 import LightCard from './components/LightCard.vue'
 import DiscoverButton from './components/DiscoverButton.vue'
 import ToastContainer from './components/ToastContainer.vue'
+import UpdateBanner from './components/UpdateBanner.vue'
+import AppFooter from './components/AppFooter.vue'
+import { useUpdatesStore } from './stores/updates'
 import type { SetLightRequest } from './types'
 
 const store = useLightsStore()
+const updates = useUpdatesStore()
 
 // Bulbs change outside this app (wall switches, the WiZ app, other clients),
 // so re-read them while the page is visible and as soon as it comes back.
@@ -27,6 +31,8 @@ function onVisibilityChange() {
   if (document.visibilityState === 'visible') {
     store.refresh()
     startPolling()
+    // Does nothing unless switched on and a day has passed since the last check.
+    updates.check()
   } else {
     stopPolling()
   }
@@ -38,6 +44,7 @@ function onFocus() {
 
 onMounted(() => {
   store.loadLights()
+  updates.check()
   if (document.visibilityState === 'visible') startPolling()
   document.addEventListener('visibilitychange', onVisibilityChange)
   window.addEventListener('focus', onFocus)
@@ -79,6 +86,7 @@ const anyOff = computed(() => reachable.value.some((light) => !light.emitting))
         <DiscoverButton />
       </div>
     </header>
+    <UpdateBanner />
     <main>
       <div v-if="store.loading && store.lights.size === 0" class="loading">
         Loading...
@@ -99,6 +107,7 @@ const anyOff = computed(() => reachable.value.some((light) => !light.emitting))
         />
       </div>
     </main>
+    <AppFooter />
     <ToastContainer />
   </div>
 </template>

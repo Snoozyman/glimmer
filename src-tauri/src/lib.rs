@@ -19,6 +19,8 @@ pub fn run() {
         .init();
 
     tauri::Builder::default()
+        // Opens the release page from the update banner in the system browser.
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let store = match app.path().app_data_dir() {
                 Ok(directory) => match std::fs::create_dir_all(&directory) {
